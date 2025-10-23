@@ -66,17 +66,30 @@ st.divider()
 def get_period():
     """Changes period range on st.select_slider based on st.selectbox selection"""
 
+    # Reset tables 
+    st.session_state["fsd_admin"] = ADMIN.copy()
+    st.session_state["fsd_admin_est"] = ADMIN_EST.copy()
+    st.session_state["fsd_admin_enf"] = ADMIN_ENF.copy()
+    st.session_state["fsd_judicial_pat"] = JUDICIAL_PAT.copy()
+    st.session_state["fsd_judicial_enf"] = JUDICIAL_ENF.copy()
+
     # Establish period_range
     period_range = pd.period_range(start="2014", end=today_date, freq=st.session_state["fsd_view"])
     st.session_state["period_range"] = period_range
-    st.session_state["period_labels"] = period_range.astype(str) # Convert pd.PeriodIndex to str
-    st.session_state["range_min"] = 0
-    st.session_state["range_max"] = len(period_range) - 1
-
-    # Change titles
+    # st.session_state["period_labels"] = period_range.astype(str) # Convert pd.PeriodIndex to str
+    # st.session_state["range_min"] = 0
+    # st.session_state["range_max"] = len(period_range) - 1
 
     # Groupby DFs
-    dfs = ["fsd_admin", "fsd_admin_est", "fsd_admin_enf" ,"fsd_judicial_pat", "fsd_judicial_enf"]
+    dfs = ["fsd_admin", "fsd_admin_est", "fsd_admin_enf", "fsd_judicial_pat", "fsd_judicial_enf"]
+
+    for df_key in dfs:
+        if "MonthYr" not in st.session_state[df_key].columns:
+            st.error(f"'{df_key}' is missing 'MonthYr'. Available columns: {st.session_state[df_key].columns.tolist()}")
+        else:
+            st.write(f"'{df_key}' has MonthYr OK")
+
+    # Agg rules dict 
     df_agg = {
         "fsd_admin": {
             "New Cases Received/Opened": "sum" # int 
@@ -88,13 +101,13 @@ def get_period():
             "Administrative Orders": "sum" # int
         },
         "fsd_admin_enf": {
-            "Incoming Withholding Orders": "sum", # int
+            "Income Withholding Orders": "sum", # int
             "Collection": "sum", # $$
             "Percentage of Cases Paying": "mean" # % 
         },
         "fsd_judicial_pat": {
             "New Referrals": "sum", # int
-            "BOWs Established (# of Children)": "sum", # int
+            "BOWs Established (# Of Children)": "sum", # int
             "Judicial Orders (095-34 Only)": "sum" # int
         },
         "fsd_judicial_enf": {
@@ -112,7 +125,7 @@ def get_period():
     for df in dfs:
 
         # Assign st.session_state to df
-        groupby_df = st.session_state[df]
+        groupby_df = st.session_state[df].copy()
         groupby_df["MonthYr"] = pd.to_datetime(groupby_df["MonthYr"], format="%Y-%m-%d", errors="coerce")
         groupby_df["MonthYr"] = groupby_df["MonthYr"].dt.to_period(st.session_state["fsd_view"])
 
@@ -120,17 +133,17 @@ def get_period():
         groupby_df = (
             groupby_df.groupby(groupby_df["MonthYr"])
             .agg(df_agg[df])
-            .set_index("MonthYr")
-            .reindex(period_range, fill_value=0)
-            .rename_axis("Period")
+            # .set_index("MonthYr")
+            # .reindex(period_range.asfreq(st.session_state["fsd_view"]), fill_value=0)
+            # .rename_axis("MonthYr")
             .reset_index()
         )
 
         # Re-assign groupby df to st.session_state
         st.session_state[df] = groupby_df
 
-def filter_data():
-    """Filters FSD data based on range selected via the st.select_slider"""
+# def filter_data():
+#     """Filters FSD data based on range selected via the st.select_slider"""
 
 # --- st.sidebar input widgets & functions ---
 def initiate_widgets(disabled: bool = False, color: str = "violet"):
@@ -236,4 +249,4 @@ with st.sidebar:
     st.caption(f"Results based on system data as of {post_last_updated(ADMIN)}. FSD dashboard data is updated monthly.")
 
 
-st.dataframe(ADMIN)
+st.dataframe(st.session_state["fsd_admin"])
