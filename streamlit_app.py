@@ -2,6 +2,7 @@
 
 import streamlit as st
 from pathlib import Path
+from session_state import initialize_session_state, render_sidebar
 
 # --- Configure Streamlit page settings --- 
 
@@ -23,12 +24,16 @@ st.set_page_config(
 st.logo(jcpao_logo, size="large", link="https://www.jacksoncountyprosecutor.com")
 
 # --- Steamlit sidebar --- 
+initialize_session_state()
 
+with st.sidebar:
+    render_sidebar()
 
 # --- Page Navigation ---
 pages = {
     "Prosecuting Cases": [
         st.Page("pages/case_pages/main_view.py", title="Overview"),
+        st.Page("pages/ss_test.py", title="DEV TESTING"),
         # st.Page("pages/case_pages/rcvd_cases.py", title="Received Cases"),
         # st.Page("pages/case_pages/fld_cases.py", title="Filed Cases"),
         # st.Page("pages/case_pages/ntfld_cases.py", title="Not Filed Cases"),
@@ -43,6 +48,10 @@ pages = {
         st.Page("pages/dv_pages/ipvi_cases.py", title="Intimate Partner Violence (IPV)"),
         # st.Page("pages/dv_pages/harassment_cases.py", title="Harassment Cases"),
         # st.Page("pages/dv_pages/stalking_cases.py", title="Stalking Cases")
+    ],
+    "Family Support Division (FSD)": [
+        st.Page("pages/fsd_pages/fsd_main.py", title="Overview"),
+        st.Page("pages/fsd_pages/fsd_stats.py", title="FSD Stats")
     ],
     # "Other": [
     #     st.Page("pages/other_pages/blairs_law.py", title="Blair's Law"),

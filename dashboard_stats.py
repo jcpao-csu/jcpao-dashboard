@@ -20,6 +20,7 @@ current_year = today.year
 year_range = pd.period_range(start="2016", end=today_date, freq="Y")
 month_range = pd.period_range(start="2016", end=today_date, freq="M")
 quarter_range = pd.period_range(start="2016", end=today_date, freq="Q")
+week_range = pd.period_range(start="2016", end=today_date, freq="W") # Mon - Sun (like Shoot Review)
 
 # --- Get last updated date --- 
 def post_last_updated(
@@ -43,7 +44,7 @@ def post_last_updated(
         latest_date = "N/A"
     else:
         latest_date = df["ref_date"].max()
-        latest_date = latest_date.strftime("%A, %B %#d, %Y")
+        latest_date = latest_date.strftime("%A, %B %d, %Y")
     # finally:
 
     # Returns latest ref_date by JCPAO
@@ -57,6 +58,8 @@ def stat1a_total(
     df: pd.DataFrame,
     case_type: str,
     date_col: str,
+    period: str,
+    period_range: pd.PeriodIndex,
     metric_label: str,
     chart_type: str = "area",
     delta_color: str = "off",
@@ -68,6 +71,8 @@ def stat1a_total(
         df : pd.DataFrame // (i.e. RCVD / FLD / NTFLD / DISP)
         case_type : str // string for stat summary (see return) (i.e., "recevied", "filed", "not filed", "disposed")
         date_col : str // (i.e. ref_date / earliest_fld_date / earliest_ntfld_date / earliest_disp_date)
+        period : str // (i.e. 'Y' / 'M' / 'Q' / 'W' / 'D' / 'H')
+        period_range : pd.PeriodIndex // period range from 2016 - current year (YTD)
         metric_label : str // title of st.metric card
         chart_type : str // (i.e. "line" [default], "area", "bar")
         delta_color : str // (i.e. "normal" [default], "inverse", "off")
@@ -78,27 +83,34 @@ def stat1a_total(
 
     """
 
-    # Prepare DF for groupby
+    # Convert date col to datetime
     df[date_col] = pd.to_datetime(df[date_col])
-    df["year"] = df[date_col].dt.year # .dt.to_period("Y") -- convert datetime column to 'period' object / a time interval, rather than a timestamp: 'Y' / 'M' / 'Q' / 'W' / 'D' / 'H'
 
     # Group by
-    annual_count = df.groupby("year")["pbk_num"].count().reset_index()
-    annual_count.rename(columns={"pbk_num": "total_cases"}, inplace=True)
+    period_count = df.groupby(df[date_col].dt.to_period(period))["pbk_num"].count()
+    period_count = period_count.reindex(period_range, fill_value=0).reset_index()
 
     # Sparkline: total cases processed over the years 
-    sparkline_data = annual_count["total_cases"].tolist()
+    sparkline_data = period_count["pbk_num"].tolist()
+    case_text = "cases" if sparkline_data[-1] != 1 else "case"
 
-    # No delta -- processed cases / month
-    total_days = today.strftime("%j")
-    cases_per_month = sparkline_data[-1] / int(total_days) * 30
-    cases_per_month_prev_yr = sparkline_data[-2] / 12
-    delta_pct = f"{((cases_per_month - cases_per_month_prev_yr) / cases_per_month_prev_yr * 100):+.1f}%"
+    # Delta: reported change
+    if period.upper()=="Y": # processed cases / month
+        total_days = today.strftime("%j") # day (of 365) in current year 
+        cases_per_month = sparkline_data[-1] / int(total_days) * 30
+        cases_per_month_prev_yr = sparkline_data[-2] / 12
+        delta_pct = f"{((cases_per_month - cases_per_month_prev_yr) / cases_per_month_prev_yr * 100):+.1f}%"
+    elif period.upper()=="Q": # processed cases 
+        print("True") # update
+    elif period.upper()=="M":
+        print("True") # update
+    elif period.upper()=="W":
+        print("True") # update
 
     # Display metric card
     st.metric(
         label=metric_label,
-        value=f"{sparkline_data[-1]} cases",
+        value=f"{sparkline_data[-1]} {case_text}",
         delta=f"{cases_per_month} cases per month", # ({last_total} YTD {current_year - 1})
         delta_color=delta_color,
         height=185, 
@@ -326,7 +338,7 @@ def stat2a_total_by_year(
 
         return df
 
-    # Create list of DFs 
+    # Create list of DFs
     rcvd = prep_df(rcvd_df, "ref_date", "Received")
     fld = prep_df(fld_df, "earliest_fld_date", "Filed")
     ntfld = prep_df(ntfld_df, "earliest_ntfld_date", "Not Filed")
